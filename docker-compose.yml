@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: widget_user
+      POSTGRES_PASSWORD: widget_pass
+      POSTGRES_DB: widget_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U widget_user -d widget_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://widget_user:widget_pass@postgres:5432/widget_platform
+      JWT_SECRET_KEY: change-this-super-secret-key-in-production
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+      CORS_ALLOW_ORIGINS: "*"
+      PUBLIC_BASE_URL: http://localhost:8000
+      RATE_LIMIT_MAX_REQUESTS: "5"
+      RATE_LIMIT_WINDOW_SECONDS: "60"
+      GEO_PROVIDER_1_ENABLED: "true"
+      GEO_PROVIDER_2_ENABLED: "true"
+      GEO_PROVIDER_3_ENABLED: "true"
+      NOTIFICATIONS_ENABLED: "true"
+      SMTP_SIMULATE_FAILURE: "false"
+      MAX_SUBMISSION_PAYLOAD_BYTES: "10240"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./static:/app/static
+      - ./customer-site:/app/customer-site
+
+volumes:
+  postgres_data:
